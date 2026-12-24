@@ -182,9 +182,9 @@ elseif($ENV{ROS_VERSION} EQUAL 2)
       rclcpp geometry_msgs tf2 tf2_ros)
     install(TARGETS ros2_test_tf_projection_node DESTINATION lib/${PROJECT_NAME})
 
-    add_launch_test(test_ros2/test/test_track_odometry_launch.py
+    neonavigation_add_isolated_launch_test(test_ros2/test/test_track_odometry_launch.py
       TIMEOUT 200)
-    add_launch_test(test_ros2/test/test_tf_projection_launch.py
+    neonavigation_add_isolated_launch_test(test_ros2/test/test_tf_projection_launch.py
       TIMEOUT 120)
   endif()
 

@@ -154,7 +154,7 @@ elseif($ENV{ROS_VERSION} EQUAL 2)
     ament_target_dependencies(ros2_test_obj_to_pointcloud rclcpp sensor_msgs)
     install(TARGETS ros2_test_obj_to_pointcloud DESTINATION lib/${PROJECT_NAME})
 
-    add_launch_test(test_ros2/test/test_obj_to_pointcloud_launch.py
+    neonavigation_add_isolated_launch_test(test_ros2/test/test_obj_to_pointcloud_launch.py
       TIMEOUT 120)
   endif()
 

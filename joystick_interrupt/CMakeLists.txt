@@ -137,7 +137,7 @@ elseif($ENV{ROS_VERSION} EQUAL 2)
       rclcpp geometry_msgs sensor_msgs std_msgs)
     install(TARGETS ros2_test_joystick_interrupt DESTINATION lib/${PROJECT_NAME})
 
-    add_launch_test(test_ros2/test/test_joystick_interrupt_launch.py
+    neonavigation_add_isolated_launch_test(test_ros2/test/test_joystick_interrupt_launch.py
       TIMEOUT 120)
   endif()
 

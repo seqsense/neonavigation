@@ -226,7 +226,7 @@ elseif($ENV{ROS_VERSION} EQUAL 2)
     # Map fixtures loaded by tie_maps in the integration test.
     install(DIRECTORY test/data DESTINATION share/${PROJECT_NAME}/test/)
 
-    add_launch_test(test/test/test_map_organizer_launch.py
+    neonavigation_add_isolated_launch_test(test/test/test_map_organizer_launch.py
       TIMEOUT 120)
   endif()
 
