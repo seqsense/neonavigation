@@ -39,7 +39,9 @@
 // each cell) but not for a robot that moves along its heading, so the search
 // explores the whole reachable side before it gives up. The launch file sets
 // local_range so that the whole map is searched in 3D, and freq_min so that
-// the search logs "Search timed out" while it is running.
+// the search logs "Search timed out" while it is running. When it gives up, it
+// logs "Path plan failed", and the stamp of that message is compared with the
+// time at which the cancel was accepted.
 
 // ament_auto links planner_3d_debug_component into every executable of this
 // package, and with it its public DEBUG definition, which would expand inside
@@ -48,11 +50,13 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <future>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "costmap_cspace_msgs/msg/c_space3_d.hpp"
 #include "geometry_msgs/msg/transform_stamped.hpp"
@@ -90,8 +94,13 @@ protected:
       node_->create_publisher<costmap_cspace_msgs::msg::CSpace3D>("/costmap", latchedQos());
     sub_rosout_ = node_->create_subscription<rcl_interfaces::msg::Log>(
       "/rosout", rclcpp::QoS(100), [this](const rcl_interfaces::msg::Log::ConstSharedPtr msg) {
-        if (msg->name == "planner_3d" && msg->msg.rfind("Search timed out", 0) == 0) {
-          ++search_progress_;
+        if (msg->name != "planner_3d") {
+          return;
+        }
+        if (msg->msg.rfind("Search timed out", 0) == 0) {
+          search_started_ = true;
+        } else if (msg->msg.rfind("Path plan failed", 0) == 0) {
+          search_ends_.emplace_back(msg->stamp);
         }
       });
     tfb_ = std::make_shared<tf2_ros::StaticTransformBroadcaster>(node_);
@@ -170,7 +179,8 @@ protected:
   std::shared_ptr<tf2_ros::StaticTransformBroadcaster> tfb_;
   rclcpp_action::Client<NavigateToPose>::SharedPtr action_client_;
   rclcpp::Client<nav_msgs::srv::GetPlan>::SharedPtr srv_plan_;
-  int search_progress_ = 0;
+  bool search_started_ = false;
+  std::vector<rclcpp::Time> search_ends_;
 };
 
 TEST_F(CancelWhilePlanningTest, CancelIsAcceptedDuringSearch)
@@ -186,14 +196,14 @@ TEST_F(CancelWhilePlanningTest, CancelIsAcceptedDuringSearch)
   ASSERT_TRUE(goal_handle) << "Goal was rejected";
 
   ASSERT_TRUE(spinUntil(
-    node_, std::chrono::seconds(30), [this] { return search_progress_ > 0; }, nullptr,
-    SPIN_INTERVAL))
+    node_, std::chrono::seconds(30), [this] { return search_started_; }, nullptr, SPIN_INTERVAL))
     << "planner_3d did not start a long search";
 
+  const rclcpp::Time cancel_sent = node_->now();
   auto cancel_future = action_client_->async_cancel_goal(goal_handle);
   ASSERT_TRUE(waitFuture(cancel_future, std::chrono::seconds(30))) << "Cancel was not answered";
+  const rclcpp::Time cancel_accepted = node_->now();
   ASSERT_EQ(action_msgs::srv::CancelGoal::Response::ERROR_NONE, cancel_future.get()->return_code);
-  const int progress_at_cancel_accepted = search_progress_;
 
   ASSERT_TRUE(spinUntil(
     node_, std::chrono::seconds(60), [&result] { return static_cast<bool>(result); }, nullptr,
@@ -201,9 +211,19 @@ TEST_F(CancelWhilePlanningTest, CancelIsAcceptedDuringSearch)
     << "Goal was not finished after the cancel";
   EXPECT_EQ(rclcpp_action::ResultCode::CANCELED, result->code);
 
-  // The search which was running when the cancel was sent kept reporting its
-  // progress after the cancel had been accepted.
-  EXPECT_GT(search_progress_, progress_at_cancel_accepted)
+  // The first search to end after the cancel was sent is the one that was
+  // running at that time.
+  const auto findSearchEnd = [this, &cancel_sent] {
+    return std::find_if(
+      search_ends_.cbegin(), search_ends_.cend(),
+      [&cancel_sent](const rclcpp::Time & end) { return end > cancel_sent; });
+  };
+  ASSERT_TRUE(spinUntil(
+    node_, std::chrono::seconds(10),
+    [this, &findSearchEnd] { return findSearchEnd() != search_ends_.cend(); }, nullptr,
+    SPIN_INTERVAL))
+    << "planner_3d did not report the end of the search";
+  EXPECT_LT((cancel_accepted - *findSearchEnd()).seconds(), 0.0)
     << "The cancel was accepted only after the search had finished";
 }
 }  // namespace
