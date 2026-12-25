@@ -33,6 +33,7 @@
 #include <gtest/gtest.h>
 #include <tf2_ros/transform_broadcaster.h>
 
+#include <chrono>
 #include <diagnostic_msgs/msg/diagnostic_array.hpp>
 #include <functional>
 #include <geometry_msgs/msg/twist.hpp>
@@ -87,9 +88,44 @@ protected:
   rclcpp::SubscriptionBase::SharedPtr sub_cmd_vel_;
 
   tf2_ros::TransformBroadcaster tfb_;
+
+  static constexpr std::chrono::seconds CONNECTION_TIMEOUT{10};
+  // At 10 Hz, longer than watchdog_interval and cloud_timeout, so that data
+  // left in safety_limiter by the previous test case is not taken for a
+  // connection.
+  static constexpr int CONNECTED_CYCLES = 5;
+
   bool diag_received_ = false;
   bool cmd_vel_received_ = false;
   bool status_received_ = false;
+
+  // Discovery of the endpoints created by each test case can take seconds.
+  void SetUp() override
+  {
+    const auto deadline = std::chrono::steady_clock::now() + CONNECTION_TIMEOUT;
+    rclcpp::Rate wait(10.0);
+    int connected_cycles = 0;
+    while (connected_cycles < CONNECTED_CYCLES) {
+      ASSERT_TRUE(rclcpp::ok());
+      ASSERT_LT(std::chrono::steady_clock::now(), deadline)
+        << "Not connected to safety_limiter: diagnostics " << hasDiag() << ", status "
+        << hasStatus() << ", cmd_vel " << cmd_vel_received_ << ", cloud available "
+        << status_.is_cloud_available << ", watchdog timed out " << status_.has_watchdog_timed_out;
+
+      resetMessages();
+      publishEmptyPointPointcloud2("base_link", now());
+      publishWatchdogReset();
+      publishTwist(0.0, 0.0);
+      broadcastTF("odom", "base_link", 0.0, 0.0);
+
+      wait.sleep();
+      rclcpp::spin_some(get_node_base_interface());
+
+      const bool connected = hasDiag() && hasStatus() && cmd_vel_received_ &&
+                             status_.is_cloud_available && !status_.has_watchdog_timed_out;
+      connected_cycles = connected ? connected_cycles + 1 : 0;
+    }
+  }
 
   void resetMessages()
   {
@@ -133,17 +169,6 @@ public:
       std::bind(&SafetyLimiterTest::cbStatus, this, std::placeholders::_1));
     sub_cmd_vel_ = create_subscription<geometry_msgs::msg::Twist>(
       "cmd_vel", 1, std::bind(&SafetyLimiterTest::cbCmdVel, this, std::placeholders::_1));
-
-    rclcpp::Rate wait(10.0);
-    // Skip initial state
-    for (int i = 0; i < 10 && rclcpp::ok(); ++i) {
-      publishEmptyPointPointcloud2("base_link", now());
-      publishWatchdogReset();
-      broadcastTF("odom", "base_link", 0.0, 0.0);
-
-      wait.sleep();
-      rclcpp::spin_some(get_node_base_interface());
-    }
   }
   inline void publishWatchdogReset()
   {
@@ -194,7 +219,7 @@ public:
     if (diag_.status.size() == 0) return false;
     return true;
   }
-  inline bool hasStatus() const { return diag_received_; }
+  inline bool hasStatus() const { return status_received_; }
 };
 
 #endif  // TEST_SAFETY_LIMITER_BASE_ROS2_H
