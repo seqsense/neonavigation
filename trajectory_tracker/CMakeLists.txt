@@ -212,43 +212,30 @@ elseif($ENV{ROS_VERSION} EQUAL 2)
     # per parameter combination, and that the node's own timers behave - the
     # control rate and the odometry timeout. Each of these drives a single
     # short path rather than the whole scenario set.
-    #
-    # Each launch test gets a private DDS domain and local-only discovery. ctest
-    # runs them one at a time, but a node from the previous test can still be on
-    # its way out, and nothing should be able to join from the host either.
-    set(_launch_test_domain 91)
-    macro(tracker_add_launch_test path)
-      add_launch_test(${path} ${ARGN}
-        ENV
-          "ROS_DOMAIN_ID=${_launch_test_domain}"
-          "ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST")
-      math(EXPR _launch_test_domain "${_launch_test_domain} + 1")
-    endmacro()
-
-    tracker_add_launch_test(test/test/test_trajectory_tracker_launch.py
+    neonavigation_add_isolated_launch_test(test/test/test_trajectory_tracker_launch.py
       TARGET test_trajectory_tracker
       ARGS "use_sim_time:=true"
       TIMEOUT 120)
-    tracker_add_launch_test(test/test/test_trajectory_tracker_launch.py
+    neonavigation_add_isolated_launch_test(test/test/test_trajectory_tracker_launch.py
       TARGET test_trajectory_tracker_with_odom_delay
       ARGS "use_sim_time:=true" "odom_delay:=0.04" "use_odom:=true" "use_time_optimal_control:=true"
       TIMEOUT 120)
-    tracker_add_launch_test(test/test/test_trajectory_tracker_launch.py
+    neonavigation_add_isolated_launch_test(test/test/test_trajectory_tracker_launch.py
       TARGET test_trajectory_tracker_without_time_optimal_control
       ARGS "use_sim_time:=true" "odom_delay:=0.04" "use_odom:=true" "use_time_optimal_control:=false"
       TIMEOUT 120)
-    tracker_add_launch_test(test/test/test_trajectory_tracker_realtime_launch.py
+    neonavigation_add_isolated_launch_test(test/test/test_trajectory_tracker_realtime_launch.py
       TARGET test_trajectory_tracker_with_odom
       ARGS "test_executable:=ros2_test_trajectory_tracker_with_odom"
       TIMEOUT 120)
     # Two cases only: what is left to prove here is that a parameter changed at
     # runtime reaches the controller (see the test source).
-    tracker_add_launch_test(test/test/test_trajectory_tracker_realtime_launch.py
+    neonavigation_add_isolated_launch_test(test/test/test_trajectory_tracker_realtime_launch.py
       TARGET test_trajectory_tracker_overshoot
       ARGS "test_executable:=ros2_test_trajectory_tracker_overshoot"
       TIMEOUT 120)
 
-    tracker_add_launch_test(test/test/test_trajectory_recorder_launch.py
+    neonavigation_add_isolated_launch_test(test/test/test_trajectory_recorder_launch.py
       TARGET test_trajectory_recorder
       TIMEOUT 120)
   endif()

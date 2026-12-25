@@ -213,8 +213,8 @@ elseif($ENV{ROS_VERSION} EQUAL 2)
       rclcpp nav_msgs sensor_msgs)
     install(TARGETS ros2_test_map_converters DESTINATION lib/${PROJECT_NAME})
 
-    add_launch_test(test_ros2/test/test_costmap_3d_launch.py TIMEOUT 120)
-    add_launch_test(test_ros2/test/test_map_converters_launch.py TIMEOUT 120)
+    neonavigation_add_isolated_launch_test(test_ros2/test/test_costmap_3d_launch.py TIMEOUT 120)
+    neonavigation_add_isolated_launch_test(test_ros2/test/test_map_converters_launch.py TIMEOUT 120)
   endif()
 
   ament_auto_package()

@@ -75,7 +75,8 @@ elseif($ENV{ROS_VERSION} EQUAL 2)
 
   ament_export_include_directories(include)
 
-  ament_package()
+  ament_package(
+    CONFIG_EXTRAS cmake/neonavigation_add_isolated_launch_test.cmake)
 
 else()
   message(

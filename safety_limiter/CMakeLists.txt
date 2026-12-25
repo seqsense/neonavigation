@@ -191,10 +191,10 @@ elseif($ENV{ROS_VERSION} EQUAL 2)
 
     # The gtest matrix itself fits the 120 s ROS 1 budget; the launch harness
     # adds node-startup overhead on top, so give the launch test extra margin.
-    add_launch_test(test/test/test_safety_limiter_launch.py
+    neonavigation_add_isolated_launch_test(test/test/test_safety_limiter_launch.py
       TARGET test_safety_limiter
       TIMEOUT 180)
-    add_launch_test(test/test/test_safety_limiter2_launch.py
+    neonavigation_add_isolated_launch_test(test/test/test_safety_limiter2_launch.py
       TARGET test_safety_limiter2
       TIMEOUT 60)
   endif()
