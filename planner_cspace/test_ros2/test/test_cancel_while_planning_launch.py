@@ -28,8 +28,8 @@ def generate_test_description():
         parameters=[{
             # Search the whole map in 3D.
             'local_range': 100.0,
-            # Log "Search timed out" every 0.2 seconds while searching.
-            'freq_min': 5.0,
+            # Log "Search timed out" every 0.05 seconds while searching.
+            'freq_min': 20.0,
             'max_retry_num': -1,
             'temporary_escape': False,
             'tolerance_range': 0.0,
